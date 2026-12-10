@@ -31,7 +31,9 @@ const FENTY_BIRTHDAY = '2020-10-01';
 //       them), lowStockThreshold, and one food per pantry status
 //   3- 2026-11-15: pets carry a birthday instead of a free-text age, so the
 //       cached fixture has to be rebuilt or the demo cards show no age
-const DEMO_SEED_VERSION = 3;
+//   4- 2026-12-10: the dry food carries a scoop weight and has a scoop meal,
+//       so the demo shows fractional stock and scoop logging
+const DEMO_SEED_VERSION = 4;
 
 function isDemoMode() { return localStorage.getItem(DEMO_MODE_KEY) === '1'; }
 
@@ -49,18 +51,21 @@ function seedDemoData() {
   // exercises the badges rather than showing five healthy cards.
   const foodWeruva   = { id: crypto.randomUUID(), userId: uid, brand: 'Weruva', name: 'Cats in the Kitchen Grain-Free Pate', type: 'wet', sizeNum: 3, sizeUnit: 'oz', proteins: ['Chicken'], color: '#f9a8d4', purchased: 'Chewy', photos: [], lowStockThreshold: null, createdDate: now, lastModifiedDate: now };
   const foodTiki     = { id: crypto.randomUUID(), userId: uid, brand: 'Tiki Cat', name: 'Luau Original', type: 'wet', sizeNum: 2.8, sizeUnit: 'oz', proteins: ['Tuna', 'Chicken'], color: '#bae6fd', purchased: 'Petco', photos: [], lowStockThreshold: null, createdDate: now, lastModifiedDate: now };
-  const foodOrijen   = { id: crypto.randomUUID(), userId: uid, brand: 'Orijen', name: 'Six Fish', type: 'dry', sizeNum: 4, sizeUnit: 'lb', proteins: ['Fish'], color: '#bbf7d0', purchased: 'Amazon', photos: [], lowStockThreshold: 5, createdDate: now, lastModifiedDate: now };
+  const foodOrijen   = { id: crypto.randomUUID(), userId: uid, brand: 'Orijen', name: 'Six Fish', type: 'dry', sizeNum: 4, sizeUnit: 'lb', scoopSize: 1.5, scoopUnit: 'oz', proteins: ['Fish'], color: '#bbf7d0', purchased: 'Amazon', photos: [], lowStockThreshold: 5, createdDate: now, lastModifiedDate: now };
   const foodWellness = { id: crypto.randomUUID(), userId: uid, brand: 'Wellness CORE', name: 'Turkey & Chicken Pate', type: 'wet', sizeNum: 5.5, sizeUnit: 'oz', proteins: ['Chicken'], color: '#fed7aa', purchased: 'Chewy', photos: [], lowStockThreshold: null, createdDate: now, lastModifiedDate: now };
   const foodHomemade = { id: crypto.randomUUID(), userId: uid, brand: 'home-made', name: 'Chicken & Rice Mix', type: 'all home-cooked', sizeNum: null, sizeUnit: null, proteins: ['Chicken'], color: '', purchased: '', photos: [], lowStockThreshold: null, createdDate: now, lastModifiedDate: now };
 
   const invWeruvaExpiring = { id: crypto.randomUUID(), userId: uid, foodItemId: foodWeruva.id, expirationDate: isoDate(3), inventoryNumber: 4 };
   const invWeruvaFresh    = { id: crypto.randomUUID(), userId: uid, foodItemId: foodWeruva.id, expirationDate: isoDate(90), inventoryNumber: 10 };
   const invTiki           = { id: crypto.randomUUID(), userId: uid, foodItemId: foodTiki.id, expirationDate: isoDate(-5), inventoryNumber: 6 };
-  const invOrijen         = { id: crypto.randomUUID(), userId: uid, foodItemId: foodOrijen.id, expirationDate: isoDate(200), inventoryNumber: 2 };
+  const invOrijen         = { id: crypto.randomUUID(), userId: uid, foodItemId: foodOrijen.id, expirationDate: isoDate(200), inventoryNumber: 1.9531 };
   const invWellness       = { id: crypto.randomUUID(), userId: uid, foodItemId: foodWellness.id, expirationDate: isoDate(120), inventoryNumber: 0 };
   const invHomemade       = { id: crypto.randomUUID(), userId: uid, foodItemId: foodHomemade.id, expirationDate: null, inventoryNumber: null };
 
+  // Two 1.5 oz scoops out of a 4 lb (64 oz) bag: 3/64 of a bag, which is
+  // why the Orijen row above sits just under 2.
   const mealLogs = [
+    { id: crypto.randomUUID(), userId: uid, dateTime: new Date(Date.now() - 4 * 3600000).toISOString(), petId: petBiscuit.id, inventoryTableId: invOrijen.id, foodLabel: 'Orijen Six Fish', size: 'scoop', amount: 2, deducted: 0.0469, catRating: 4, note: '', createdDate: now },
     { id: crypto.randomUUID(), userId: uid, dateTime: new Date(Date.now() - 1 * dayMs).toISOString(), petId: petFenty.id, inventoryTableId: invWeruvaFresh.id, foodLabel: 'Weruva Cats in the Kitchen Grain-Free Pate', size: '3 oz', amount: 1, catRating: 5, note: 'Devoured it', createdDate: now },
     { id: crypto.randomUUID(), userId: uid, dateTime: new Date(Date.now() - 1 * dayMs - 8 * 3600000).toISOString(), petId: petBiscuit.id, inventoryTableId: invTiki.id, foodLabel: 'Tiki Cat Luau Original', size: '2.8 oz', amount: 1, catRating: 4, note: '', createdDate: now },
     { id: crypto.randomUUID(), userId: uid, dateTime: new Date(Date.now() - 2 * dayMs).toISOString(), petId: petFenty.id, inventoryTableId: invHomemade.id, foodLabel: 'home-made Chicken & Rice Mix', size: '', amount: 1, catRating: 5, note: 'Log-only, no inventory tracked', createdDate: now },
@@ -355,6 +360,36 @@ function foodStock(food, invRows) {
   const level = total <= 0 ? 'out' : (total <= threshold ? 'low' : 'ok');
   return { tracked: true, total, threshold, level };
 }
+
+// ── Scoop servings ──────────────────────────────────────────
+// Dry food is fed by the scoop, while inventory counts whole bags. A food
+// can carry an estimated scoop weight (scoopSize + scoopUnit); a scoop meal
+// then deducts that weight as a fraction of one bag. Without an estimate, or
+// with units that can't be compared (ml against a weight), a scoop meal
+// is logged but deducts nothing.
+const SCOOP = 'scoop';
+const GRAMS_PER = { g: 1, kg: 1000, oz: 28.349523125, lb: 453.59237 };
+
+// Fraction of one inventory unit that a single scoop uses, or null.
+function scoopFraction(food) {
+  if (!food || !Number(food.scoopSize) || !Number(food.sizeNum)) return null;
+  const scoopUnit = food.scoopUnit || food.sizeUnit;
+  if (scoopUnit === food.sizeUnit) return Number(food.scoopSize) / Number(food.sizeNum);
+  if (!GRAMS_PER[scoopUnit] || !GRAMS_PER[food.sizeUnit]) return null;
+  return (Number(food.scoopSize) * GRAMS_PER[scoopUnit]) / (Number(food.sizeNum) * GRAMS_PER[food.sizeUnit]);
+}
+
+// Inventory units a meal of `amount` servings of `size` should take.
+function servingDeduction(food, size, amount) {
+  if (size !== SCOOP) return Number(amount) || 0;
+  const f = scoopFraction(food);
+  return f === null ? 0 : (Number(amount) || 0) * f;
+}
+
+// Keeps fractional stock readable ("1.93", not "1.9299999") and stored
+// without float noise.
+function roundQty(n) { return Math.round(Number(n) * 10000) / 10000; }
+function fmtQty(n)   { return String(Math.round(Number(n) * 100) / 100); }
 
 // The soonest-expiring state across a food's inventory rows: 'past' beats
 // 'soon' beats 'ok', so a card with one expired can reads as expired even if

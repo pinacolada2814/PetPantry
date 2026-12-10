@@ -180,7 +180,7 @@
     <div class="form-row">
       <div class="form-group">
         <label for="fType">Type <span class="req">*</span></label>
-        <select id="fType" class="form-control">
+        <select id="fType" class="form-control" onchange="syncScoopField()">
           <option value="">Select</option>
           <option>dry</option><option>wet</option><option>raw</option>
           <option>freeze dried</option><option>all home-cooked</option><option>other</option>
@@ -208,6 +208,19 @@
         </select>
       </div>
     </div>
+    <div class="form-row" id="fScoopRow" style="display:none">
+      <div class="form-group" style="flex:1.5">
+        <label for="fScoopSize">One Scoop Weighs</label>
+        <input id="fScoopSize" type="number" min="0" step="any" class="form-control" placeholder="Optional, e.g. 1.5" aria-describedby="fScoopHint"/>
+      </div>
+      <div class="form-group">
+        <label for="fScoopUnit">Scoop Unit</label>
+        <select id="fScoopUnit" class="form-control">
+          <option>oz</option><option>g</option>
+        </select>
+      </div>
+    </div>
+    <p class="form-hint" id="fScoopHint" style="display:none;margin-top:-.5rem;margin-bottom:1rem">A rough guess is fine. Meals logged in scoops take this much off your stock; leave it blank and scoop meals are logged without changing stock.</p>
     <fieldset class="form-group">
       <legend class="form-legend">Protein Type <span class="req">*</span> <span style="font-weight:400;text-transform:none">(select all that apply)</span></legend>
       <div class="multi-chip-wrap" id="proteinChips">
@@ -241,7 +254,7 @@
       </div>
       <div class="form-group">
         <label for="fQty">Inventory Qty</label>
-        <input id="fQty" type="number" min="0" class="form-control" placeholder="Optional"/>
+        <input id="fQty" type="number" min="0" step="any" class="form-control" placeholder="Optional"/>
         <p class="form-hint">Leave blank to skip tracking</p>
       </div>
     </div>
@@ -274,7 +287,7 @@
   </div>
   <div class="form-group">
     <label for="newExpQty">Inventory Qty</label>
-    <input id="newExpQty" type="number" min="0" class="form-control" placeholder="Optional- leave blank to skip"/>
+    <input id="newExpQty" type="number" min="0" step="any" class="form-control" placeholder="Optional- leave blank to skip"/>
   </div>
   <div class="form-group">
     <label for="newExpLowStock">Low-Stock Alert At</label>
@@ -348,7 +361,7 @@ async function renderStats() {
   document.getElementById('statRow').innerHTML = `
     <div class="stat-chip"><div class="sc-val">${foods.length}</div><div class="sc-lbl">Items</div></div>
     <div class="stat-chip"><div class="sc-val">${invs.length}</div><div class="sc-lbl">Entries</div></div>
-    <div class="stat-chip"><div class="sc-val">${total}</div><div class="sc-lbl">Units</div></div>`;
+    <div class="stat-chip"><div class="sc-val">${fmtQty(total)}</div><div class="sc-lbl">Units</div></div>`;
 }
 
 // ── Render inventory list ─────────────────────────────────────
@@ -442,14 +455,14 @@ function renderFoodCard(a, windowDays) {
   if (expiry === 'past')      pills.push('<span class="status-pill danger">Expired</span>');
   else if (expiry === 'soon') pills.push('<span class="status-pill warn">Expiring soon</span>');
   if (stock.level === 'out')      pills.push('<span class="status-pill danger">Out of stock</span>');
-  else if (stock.level === 'low') pills.push(`<span class="status-pill warn">Low stock · ${stock.total} left</span>`);
+  else if (stock.level === 'low') pills.push(`<span class="status-pill warn">Low stock · ${fmtQty(stock.total)} left</span>`);
   const statusHTML = pills.length ? `<div class="card-status">${pills.join('')}</div>` : '';
 
   const invHTML = invRows.length ? invRows.map(inv => {
     const cls = expClass(inv.expirationDate, windowDays);
     const lbl = expLabel(inv.expirationDate);
     const qtyDisplay = inv.inventoryNumber !== null && inv.inventoryNumber !== ''
-      ? `<span class="exp-qty">${inv.inventoryNumber} units</span>`
+      ? `<span class="exp-qty">${fmtQty(inv.inventoryNumber)} units</span>`
       : `<span class="exp-qty" style="color:var(--text-muted)">-</span>`;
     return `<div class="exp-row" id="exprow-${inv.id}">
       <span class="exp-badge ${cls}">${lbl}</span>
@@ -464,7 +477,7 @@ function renderFoodCard(a, windowDays) {
 
   const stockSummary = stock.tracked
     ? `<div class="exp-row" style="font-size:.8rem;color:var(--text-muted)">
-         ${stock.total} units on hand · alerts below ${stock.threshold}
+         ${fmtQty(stock.total)} units on hand · alerts below ${stock.threshold}
        </div>`
     : `<div class="exp-row" style="font-size:.8rem;color:var(--text-muted)">
          Not tracking quantity for this food.
@@ -526,7 +539,7 @@ function renderPantryAlert(annotated, windowDays) {
       ${line(expired, 'Expired', 'danger')}
       ${line(out, 'Out of stock', 'danger')}
       ${line(soon, 'Expiring soon', 'warn', () => `- within ${windowDays} days`)}
-      ${line(low, 'Low stock', 'warn', a => `- ${a.stock.total} left`)}
+      ${line(low, 'Low stock', 'warn', a => `- ${fmtQty(a.stock.total)} left`)}
     </ul>
   </div>`;
 }
@@ -587,6 +600,9 @@ function openAddFoodModal() {
   document.getElementById('fColor').value = '';
   document.getElementById('fSizeNum').value = '';
   document.getElementById('fSizeUnit').value = 'oz';
+  document.getElementById('fScoopSize').value = '';
+  document.getElementById('fScoopUnit').value = 'oz';
+  syncScoopField();
   document.getElementById('fPurchased').value = '';
   document.getElementById('fExp').value = '';
   document.getElementById('fQty').value = '';
@@ -743,6 +759,8 @@ function openScannedItemForm(p) {
   document.getElementById('fSizeNum').value = m ? m[1] : '';
   if (m) document.getElementById('fSizeUnit').value = m[2].toLowerCase();
   document.getElementById('fType').value = '';
+  document.getElementById('fScoopSize').value = '';
+  syncScoopField();
   document.getElementById('fColor').value = '';
   document.getElementById('fPurchased').value = '';
   document.querySelectorAll('#proteinChips .multi-chip').forEach(c => { c.classList.remove('sel'); c.setAttribute('aria-pressed','false'); });
@@ -816,6 +834,13 @@ function parseMDY(str) {
   return `${yr}-${p[0].padStart(2,'0')}-${p[1].padStart(2,'0')}`;
 }
 
+// The scoop weight only applies to dry food, so the field shows only then.
+function syncScoopField() {
+  const dry = document.getElementById('fType').value === 'dry';
+  document.getElementById('fScoopRow').style.display  = dry ? '' : 'none';
+  document.getElementById('fScoopHint').style.display = dry ? '' : 'none';
+}
+
 async function saveFoodItem() {
   const brand   = document.getElementById('fBrand').value;
   const name    = document.getElementById('fName').value.trim();
@@ -829,6 +854,11 @@ async function saveFoodItem() {
   const qty     = document.getElementById('fQty').value;
   const lowRaw  = document.getElementById('fLowStock').value;
   const lowStockThreshold = lowRaw === '' ? null : Number(lowRaw);
+  // Scoop weight only means something for dry food; any other type clears it
+  // so a food re-typed away from dry doesn't keep deducting by the scoop.
+  const scoopRaw  = document.getElementById('fScoopSize').value;
+  const scoopSize = type === 'dry' && scoopRaw !== '' && Number(scoopRaw) > 0 ? Number(scoopRaw) : null;
+  const scoopUnit = scoopSize === null ? null : document.getElementById('fScoopUnit').value;
 
   if (!brand||!name||!type||!sizeNum||!proteins.length) {
     toast('Please fill all required fields','danger'); return;
@@ -839,9 +869,9 @@ async function saveFoodItem() {
   let food;
 
   if (editId) {
-    food = await Store.update('food_items', editId, {brand,name,type,sizeNum:Number(sizeNum),sizeUnit,proteins,color,purchased,lowStockThreshold,lastModifiedDate:now});
+    food = await Store.update('food_items', editId, {brand,name,type,sizeNum:Number(sizeNum),sizeUnit,scoopSize,scoopUnit,proteins,color,purchased,lowStockThreshold,lastModifiedDate:now});
   } else {
-    food = await Store.insert('food_items', {brand,name,type,sizeNum:Number(sizeNum),sizeUnit,proteins,color,purchased,lowStockThreshold,createdDate:now,lastModifiedDate:now});
+    food = await Store.insert('food_items', {brand,name,type,sizeNum:Number(sizeNum),sizeUnit,scoopSize,scoopUnit,proteins,color,purchased,lowStockThreshold,createdDate:now,lastModifiedDate:now});
   }
 
   // create inventory entry if exp or qty provided
@@ -885,6 +915,9 @@ async function editFood(foodId) {
   document.getElementById('fColor').value = food.color||'';
   document.getElementById('fSizeNum').value  = food.sizeNum;
   document.getElementById('fSizeUnit').value = food.sizeUnit;
+  document.getElementById('fScoopSize').value = food.scoopSize ?? '';
+  document.getElementById('fScoopUnit').value = food.scoopUnit || 'oz';
+  syncScoopField();
   document.getElementById('fPurchased').value= food.purchased||'';
   document.querySelectorAll('#proteinChips .multi-chip').forEach(c=>{
     const sel = (food.proteins||[]).includes(c.dataset.val);
@@ -935,7 +968,7 @@ async function startAdjust(invId, foodId) {
   const div = document.createElement('div');
   div.className='inline-adjust';
   div.innerHTML=`<label class="sr-only" for="adj-${invId}">Units in this entry</label>
-    <input type="number" min="0" value="${cur}" id="adj-${invId}" style="width:76px" placeholder="Units"/>
+    <input type="number" min="0" step="any" value="${cur}" id="adj-${invId}" style="width:76px" placeholder="Units"/>
     <label class="sr-only" for="adjLow-${invId}">Low-stock alert threshold, across all entries for this food</label>
     <input type="number" min="0" step="any" value="${curThresh}" data-was="${curThresh}" id="adjLow-${invId}" style="width:104px" placeholder="Alert at ${DEFAULT_LOW_STOCK}"/>
     <button class="btn btn-primary btn-sm" onclick="saveAdjust('${invId}','${foodId}')">Update</button>
