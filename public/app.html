@@ -26,6 +26,7 @@
     <div class="auth-logo" aria-hidden="true">🐾</div>
     <h1>Pet <span style="color:var(--accent)">Pantry</span></h1>
     <p class="auth-sub">Track your pet's food & meals- all in one place.</p>
+    <h2 class="auth-view-title" id="authViewTitle">Sign in</h2>
 
     <!-- LOGIN FORM -->
     <div id="loginForm">
@@ -38,7 +39,7 @@
         <input id="loginPass" type="password" class="form-control" placeholder="••••••••"/>
       </div>
       <button class="btn btn-primary btn-full" id="loginBtn" onclick="doLogin()">Sign In</button>
-      <p class="auth-toggle">New here? <a href="#" onclick="toggleAuth()">Create an account</a></p>
+      <p class="auth-toggle">New here? <a href="?mode=register" onclick="toggleAuth(event)">Create an account</a></p>
     </div>
 
     <!-- REGISTER FORM -->
@@ -56,7 +57,7 @@
         <input id="regPass" type="password" class="form-control" placeholder="Create a password"/>
       </div>
       <button class="btn btn-primary btn-full" onclick="doRegister()">Create Account</button>
-      <p class="auth-toggle">Already have an account? <a href="#" onclick="toggleAuth()">Sign In</a></p>
+      <p class="auth-toggle">Already have an account? <a href="app.html" onclick="toggleAuth(event)">Sign In</a></p>
     </div>
   </div>
 </main>
@@ -74,12 +75,33 @@
   if (Auth.isLoggedIn()) window.location.href = 'inventory.html';
 })();
 
-function toggleAuth() {
-  const l = document.getElementById('loginForm');
-  const r = document.getElementById('registerForm');
-  l.style.display = l.style.display === 'none' ? '' : 'none';
-  r.style.display = r.style.display === 'none' ? '' : 'none';
+// Two views share one card. ?mode=register selects the register view on
+// arrival (the landing page's "start free" links here); anything else opens
+// on sign-in. The URL is kept in step on toggle so a reload stays put.
+function setAuthView(mode, { focus = false } = {}) {
+  const register = mode === 'register';
+  document.getElementById('loginForm').style.display = register ? 'none' : '';
+  document.getElementById('registerForm').style.display = register ? '' : 'none';
+  document.getElementById('authViewTitle').textContent = register ? 'Create your account' : 'Sign in';
+  document.title = register ? 'Pet Pantry- Create Account' : 'Pet Pantry- Sign In';
+  if (focus) document.getElementById(register ? 'regName' : 'loginEmail').focus();
 }
+
+function currentAuthView() {
+  return document.getElementById('registerForm').style.display === 'none' ? 'login' : 'register';
+}
+
+function toggleAuth(e) {
+  if (e) e.preventDefault();
+  const next = currentAuthView() === 'register' ? 'login' : 'register';
+  setAuthView(next, { focus: true });
+  const url = new URL(window.location.href);
+  if (next === 'register') url.searchParams.set('mode', 'register');
+  else url.searchParams.delete('mode');
+  history.replaceState(null, '', url);
+}
+
+setAuthView(new URLSearchParams(window.location.search).get('mode'));
 
 async function doLogin() {
   const email = document.getElementById('loginEmail').value.trim();

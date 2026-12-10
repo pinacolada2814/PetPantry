@@ -504,6 +504,7 @@ legend.form-legend {
 .auth-card .auth-sub {
   text-align: center; color: var(--text-muted); font-size: .88rem; margin-bottom: 1.5rem;
 }
+.auth-card .auth-view-title { font-size: 1.1rem; font-weight: 800; margin-bottom: 1rem; }
 .auth-toggle { text-align: center; margin-top: 1rem; font-size: .85rem; }
 
 /* Back to home- the only way off the sign-in page, so it is built as a
