@@ -103,6 +103,10 @@ h2 { max-width: 22ch; }
 .hero h1 { max-width: 20ch; }
 .hero .lead { max-width: 44ch; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+/* returning users: the nav's sign-in sits behind the menu on phones, so the
+   hero carries a quiet text route too, under the two primary-weight buttons */
+.hero__signin { margin-top: calc(-1 * var(--space-sm)); font-size: var(--text-sm); color: var(--color-ink-2); }
+.hero__signin a { display: inline-block; padding-block: var(--space-2xs); }
 .hero__figure { margin: 0; display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; }
 .hero__shot { aspect-ratio: 390 / 664; width: 100%; max-width: 390px; margin-inline: auto; }
 .hero__shot > img { object-position: top center; }
@@ -225,7 +229,8 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
       <a href="#how">the screens</a>
       <a href="#costs">what it costs</a>
       <a href="demo/index.html" id="navDemoLink">try the demo</a>
-      <a href="app.html" class="btn btn--primary">start free</a>
+      <a href="app.html" class="btn btn--secondary">sign in</a>
+      <a href="app.html?mode=register" class="btn btn--primary">start free</a>
     </div>
   </div>
 </nav>
@@ -239,9 +244,10 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
       <h1>Your cat’s pantry, finally organized.</h1>
       <p class="lead">Never scramble during a sale again. Pet Pantry helps you track your cat’s food inventory, log every meal, and always know exactly what’s in stock- all in one adorable app.</p>
       <div class="hero__actions">
-        <a href="app.html" class="btn btn--primary">start free</a>
+        <a href="app.html?mode=register" class="btn btn--primary">start free</a>
         <a href="demo/index.html" class="btn btn--secondary" id="heroDemoLink">try the demo</a>
       </div>
+      <p class="hero__signin">already have an account? <a class="link-u" href="app.html">sign in</a></p>
     </div>
     <figure class="hero__figure">
       <div class="hero__shot" data-slot="pantry-wide" data-kind="product">
@@ -383,7 +389,7 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
     <div>
     <p>Add the cans you already have, and the next time there is a sale on you will know whether you need it.</p>
     <div class="close__actions">
-      <a href="app.html" class="btn btn--onviolet">start free</a>
+      <a href="app.html?mode=register" class="btn btn--onviolet">start free</a>
       <a href="demo/index.html" class="btn btn--secondary">try the demo</a>
     </div>
     </div>
