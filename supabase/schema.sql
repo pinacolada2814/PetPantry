@@ -21,6 +21,8 @@ create table public.food_items (
   type text not null,
   "sizeNum" numeric,
   "sizeUnit" text,
+  "scoopSize" numeric,
+  "scoopUnit" text,
   proteins text[] default '{}',
   color text,
   purchased text,
@@ -46,6 +48,7 @@ create table public.meal_logs (
   "foodLabel" text,
   size text,
   amount numeric,
+  deducted numeric,
   "catRating" int,
   note text,
   "createdDate" timestamptz not null default now()

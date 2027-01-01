@@ -123,7 +123,7 @@
   <div class="form-row">
     <div class="form-group">
       <label for="mSize" id="mSizeLabel">Serving Size</label>
-      <select id="mSize" class="form-control">
+      <select id="mSize" class="form-control" onchange="syncSizeHint()" aria-describedby="mSizeHint">
         <option value="">Select a food first</option>
       </select>
       <label for="mSizeText" id="mSizeTextLabel" style="display:none">Serving Size</label>
@@ -134,6 +134,7 @@
       <input id="mAmount" type="number" min="0" step="any" class="form-control" placeholder="1"/>
     </div>
   </div>
+  <p class="form-hint" id="mSizeHint" style="margin-top:-.5rem;margin-bottom:1rem"></p>
 
   <fieldset class="form-group">
     <legend class="form-legend">Cat Rating</legend>
@@ -216,7 +217,10 @@ async function renderMeals() {
     const inv   = invs.find(i=>i.id===log.inventoryTableId);
     const food  = inv ? foods.find(f=>f.id===inv.foodItemId) : null;
     const stars = log.catRating ? '⭐'.repeat(Number(log.catRating)) : '';
-    const sizeStr = log.size ? log.size+' × ' : '';
+    const amt = log.amount ?? '';
+    const servingStr = log.size === SCOOP
+      ? `${amt} scoop${Number(amt) === 1 ? '' : 's'}`
+      : `${log.size ? log.size+' × ' : ''}${amt} serving`;
     // Makes it visible in the history which meals never touched inventory,
     // so an unchanged stock count after a feeding isn't read as a bug.
     const logOnlyTag = log.inventoryTableId ? '' : ' · not from pantry';
@@ -224,7 +228,7 @@ async function renderMeals() {
       <div>
         <div class="mc-pet">${pet?pet.name:'Unknown pet'}</div>
         <div class="mc-food">${food? food.brand+' '+food.name : log.foodLabel||'-'}</div>
-        <div class="mc-meta">${sizeStr}${log.amount||''} serving${logOnlyTag}${log.note?' · '+log.note:''}</div>
+        <div class="mc-meta">${servingStr}${logOnlyTag}${log.note?' · '+log.note:''}</div>
         ${stars?`<div class="star-rating">${stars}</div>`:''}
       </div>
       <div>
@@ -269,6 +273,7 @@ function setLogOnly(on) {
   sizeText.style.display = on ? '' : 'none';
   document.getElementById('mSizeLabel').style.display     = on ? 'none' : '';
   document.getElementById('mSizeTextLabel').style.display = on ? '' : 'none';
+  syncSizeHint();
 }
 
 // ── Open meal modal ───────────────────────────────────────────
@@ -296,6 +301,7 @@ async function openMealModal() {
   document.getElementById('mFoodSelected').textContent='';
   document.getElementById('mAmount').value='1';
   document.getElementById('mSize').innerHTML = '<option value="">Select a food first</option>';
+  document.getElementById('mSizeHint').textContent = '';
   document.getElementById('mNote').value='';
   document.getElementById('mSizeText').value='';
   document.getElementById('mLogOnly').checked = false;
@@ -335,7 +341,7 @@ async function editMeal(id) {
   document.getElementById('mNote').value = log.note || '';
 
   const sizeSel = document.getElementById('mSize');
-  sizeSel.innerHTML = log.size ? `<option value="${log.size}">${log.size}</option>` : '<option value="">No size</option>';
+  sizeSel.innerHTML = log.size ? sizeOption(log.size) : '<option value="">No size</option>';
 
   _mRating = log.catRating || null;
   document.querySelectorAll('#ratingChips .multi-chip').forEach(c=>{
@@ -355,8 +361,14 @@ async function editMeal(id) {
     document.getElementById('mSizeText').value = log.size || '';
     _selectedInv = null;
   } else {
-    _selectedInv = { invId: log.inventoryTableId, label: log.foodLabel||'', foodId: null };
+    _selectedInv = { invId: log.inventoryTableId, label: log.foodLabel||'', foodId: null, food: null };
+    const inv = (await Store.list('inventory')).find(i=>i.id===log.inventoryTableId);
+    if (inv) {
+      _selectedInv.food = (await Store.list('food_items')).find(f=>f.id===inv.foodItemId) || null;
+      _selectedInv.foodId = _selectedInv.food?.id || null;
+    }
   }
+  syncSizeHint();
 
   openModal('mealModal');
 }
@@ -374,7 +386,7 @@ async function deleteMeal(id) {
   if (log && log.inventoryTableId) {
     const inv = (await Store.list('inventory')).find(i=>i.id===log.inventoryTableId);
     if (inv && inv.inventoryNumber!==null && inv.inventoryNumber!=='') {
-      await Store.update('inventory', log.inventoryTableId, { inventoryNumber: Number(inv.inventoryNumber) + Number(log.amount||0) });
+      await Store.update('inventory', log.inventoryTableId, { inventoryNumber: roundQty(Number(inv.inventoryNumber) + deductedBy(log)) });
     }
   }
 
@@ -410,7 +422,7 @@ async function renderFoodSuggestions() {
   if (!matches.length) { el.innerHTML='<p style="font-size:.8rem;color:var(--text-muted)">No matching food found.</p>'; return; }
   el.innerHTML = matches.slice(0,8).map((m,i)=>{
     const expStr = m.inv?.expirationDate ? ` · Exp ${fmtDate(m.inv.expirationDate)}` : '';
-    const qtyStr = m.inv?.inventoryNumber!=null ? ` · ${m.inv.inventoryNumber} units` : '';
+    const qtyStr = m.inv?.inventoryNumber!=null ? ` · ${fmtQty(m.inv.inventoryNumber)} units` : '';
     return `<button class="btn btn-ghost btn-full" style="justify-content:flex-start;margin-bottom:.3rem;font-size:.82rem"
       onclick="selectFood(${i})">${m.food.brand}- ${m.food.name}<span style="margin-left:auto;color:var(--text-muted)">${expStr}${qtyStr}</span></button>`;
   }).join('');
@@ -419,20 +431,42 @@ async function renderFoodSuggestions() {
 function selectFood(matchIdx) {
   const m = _lastMatches[matchIdx];
   const label = `${m.food.brand} ${m.food.name}`;
-  _selectedInv = {invId: m.inv?.id||'', label, foodId: m.food.id};
+  _selectedInv = {invId: m.inv?.id||'', label, foodId: m.food.id, food: m.food};
   document.getElementById('mFoodInvId').value   = _selectedInv.invId;
   document.getElementById('mFoodSelected').textContent = '✓ '+label;
   document.getElementById('mFoodSearch').value  = label;
   document.getElementById('mFoodSuggestions').innerHTML='';
 
-  const sizeSel = document.getElementById('mSize');
-  sizeSel.innerHTML = '';
-  if (m.food.sizeNum) {
-    const val = `${m.food.sizeNum} ${m.food.sizeUnit}`;
-    sizeSel.innerHTML = `<option value="${val}">${val}</option>`;
-  } else {
-    sizeSel.innerHTML = '<option value="">No size</option>';
-  }
+  // Dry food is fed by the scoop, so it leads (and is preselected) for dry
+  // food- no extra tap at feeding time. The whole-pack size stays available.
+  const sizes = [];
+  if (m.food.type === 'dry') sizes.push(SCOOP);
+  if (m.food.sizeNum) sizes.push(`${m.food.sizeNum} ${m.food.sizeUnit}`);
+  document.getElementById('mSize').innerHTML = sizes.length
+    ? sizes.map(sizeOption).join('')
+    : '<option value="">No size</option>';
+  syncSizeHint();
+}
+
+function sizeOption(val) {
+  return `<option value="${val}">${val === SCOOP ? 'Scoop(s)' : val}</option>`;
+}
+
+// Says what a scoop meal will do to stock, since it depends on whether the
+// food has a scoop weight- otherwise an unchanged count reads as a bug.
+function syncSizeHint() {
+  const hint = document.getElementById('mSizeHint');
+  const food = _selectedInv?.food;
+  if (_logOnly || document.getElementById('mSize').value !== SCOOP || !food) { hint.textContent = ''; return; }
+  hint.textContent = scoopFraction(food) !== null
+    ? `One scoop is about ${food.scoopSize} ${food.scoopUnit || food.sizeUnit}, taken off your stock as part of a ${food.sizeNum} ${food.sizeUnit} bag.`
+    : 'No scoop weight set for this food, so scoop meals won\'t change your stock. Add one with Edit on the food card.';
+}
+
+// What a log took off its inventory row. Older logs predate the deducted
+// field and always took exactly `amount`.
+function deductedBy(log) {
+  return log.deducted !== null && log.deducted !== undefined ? Number(log.deducted) : Number(log.amount||0);
 }
 
 function selectRating(el) {
@@ -474,31 +508,38 @@ async function saveMeal() {
     if (oldLog && oldLog.inventoryTableId) {
       const oldInv = (await Store.list('inventory')).find(i=>i.id===oldLog.inventoryTableId);
       if (oldInv && oldInv.inventoryNumber!==null && oldInv.inventoryNumber!=='') {
-        await Store.update('inventory', oldLog.inventoryTableId, { inventoryNumber: Number(oldInv.inventoryNumber) + Number(oldLog.amount||0) });
+        await Store.update('inventory', oldLog.inventoryTableId, { inventoryNumber: roundQty(Number(oldInv.inventoryNumber) + deductedBy(oldLog)) });
       }
     }
-    await Store.update('meal_logs', editId, {
-      dateTime: dateT, petId,
-      inventoryTableId: invId||null,
-      foodLabel,
-      size, amount: Number(amount), catRating: _mRating, note
-    });
-  } else {
-    await Store.insert('meal_logs', {
-      dateTime: dateT, petId,
-      inventoryTableId: invId||null,
-      foodLabel,
-      size, amount: Number(amount), catRating: _mRating, note,
-      createdDate: new Date().toISOString()
-    });
   }
 
-  // deduct inventory if tracked
+  // Work out the deduction before writing the log, so the log records what
+  // it actually took: a scoop is a fraction of a bag, and a deduction is
+  // clamped at zero stock. Edit and delete give back exactly this figure.
+  let deducted = 0;
+  let inv = null;
   if (invId) {
-    const inv = (await Store.list('inventory')).find(i=>i.id===invId);
+    const [invs, foods] = await Promise.all([Store.list('inventory'), Store.list('food_items')]);
+    inv = invs.find(i=>i.id===invId);
     if (inv && inv.inventoryNumber!==null && inv.inventoryNumber!=='') {
-      await Store.update('inventory', invId, { inventoryNumber: Math.max(0, Number(inv.inventoryNumber) - Number(amount)) });
+      const food = foods.find(f=>f.id===inv.foodItemId);
+      deducted = roundQty(Math.min(Number(inv.inventoryNumber), servingDeduction(food, size, amount)));
+    } else {
+      inv = null;
     }
+  }
+
+  const fields = {
+    dateTime: dateT, petId,
+    inventoryTableId: invId||null,
+    foodLabel,
+    size, amount: Number(amount), deducted, catRating: _mRating, note
+  };
+  if (editId) await Store.update('meal_logs', editId, fields);
+  else await Store.insert('meal_logs', { ...fields, createdDate: new Date().toISOString() });
+
+  if (inv && deducted > 0) {
+    await Store.update('inventory', invId, { inventoryNumber: roundQty(Number(inv.inventoryNumber) - deducted) });
   }
 
   closeModal('mealModal');
