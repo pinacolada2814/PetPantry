@@ -259,11 +259,20 @@ textarea:focus-visible, [tabindex]:focus-visible {
   border-radius: var(--radius); padding: .75rem .9rem; margin-bottom: .85rem;
   box-shadow: var(--shadow);
 }
-.pantry-alert h2 {
-  font-size: .85rem; font-weight: 800; margin-bottom: .4rem;
-  display: flex; align-items: center; gap: .4rem;
+.pantry-alert h2 { font-size: .85rem; font-weight: 800; }
+/* Negative margins let the 44px tap target fill the banner's own padding. */
+.pantry-alert-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: .4rem;
+  width: calc(100% + 1.8rem); min-height: 44px;
+  margin: -.75rem -.9rem; padding: 0 .9rem;
+  background: none; border: none; color: inherit; font: inherit;
+  text-align: left; cursor: pointer;
 }
-.pantry-alert ul { list-style: none; display: flex; flex-direction: column; gap: .3rem; }
+.pantry-alert ul {
+  list-style: none; display: flex; flex-direction: column; gap: .3rem;
+  margin-top: .75rem;
+}
+.pantry-alert ul[hidden] { display: none; }
 .pantry-alert li {
   font-size: .82rem; color: var(--text-muted);
   display: flex; align-items: center; gap: .45rem; flex-wrap: wrap;
