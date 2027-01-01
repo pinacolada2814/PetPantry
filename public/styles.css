@@ -607,6 +607,14 @@ legend.form-legend {
 .toast.success { background: var(--success); }
 .toast.danger  { background: var(--danger);  }
 .toast.warning { background: var(--warning); color: var(--text); }
+.toast-undo { display: flex; align-items: center; gap: .9rem; padding: .35rem .4rem .35rem 1.2rem; }
+.toast-undo button {
+  min-height: 40px; padding: 0 1rem; cursor: pointer;
+  background: var(--text); color: #fff; border: 0; border-radius: var(--radius-sm);
+  font: inherit; font-weight: 700;
+}
+.toast-undo button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.toast-undo button:disabled { opacity: .6; cursor: default; }
 
 /* ---------- Responsive desktop upgrades ---------- */
 @media (min-width: 768px) {

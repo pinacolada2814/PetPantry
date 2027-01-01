@@ -380,19 +380,45 @@ async function deleteMeal(id) {
     message: 'Delete this meal log? Any inventory it deducted will be restored automatically.'
   });
   if (!ok) return;
-  const log = (await Store.list('meal_logs')).find(l=>l.id===id);
+  const log = (await Store.list('meal_logs', { strict: true })).find(l=>l.id===id);
+  if (!log) { await renderMeals(); return; }
 
   // give back any inventory that was deducted for this meal
-  if (log && log.inventoryTableId) {
-    const inv = (await Store.list('inventory')).find(i=>i.id===log.inventoryTableId);
+  let givenBack = 0;
+  if (log.inventoryTableId) {
+    const inv = (await Store.list('inventory', { strict: true })).find(i=>i.id===log.inventoryTableId);
     if (inv && inv.inventoryNumber!==null && inv.inventoryNumber!=='') {
-      await Store.update('inventory', log.inventoryTableId, { inventoryNumber: roundQty(Number(inv.inventoryNumber) + deductedBy(log)) });
+      givenBack = deductedBy(log);
+      await Store.update('inventory', log.inventoryTableId, { inventoryNumber: roundQty(Number(inv.inventoryNumber) + givenBack) });
     }
   }
 
   await Store.remove('meal_logs', id);
-  toast('Meal log removed','warning');
+  undoToast('Meal log removed', async () => {
+    await undoDeleteMeal(log, givenBack);
+    await renderMeals();
+  });
   await renderMeals();
+}
+
+// Puts a deleted meal back and takes its food off stock again. Works from the
+// stock as it is now, which may have been adjusted since the delete.
+async function undoDeleteMeal(log, givenBack) {
+  const row = { ...log };
+  let inv = null, take = 0;
+  if (log.inventoryTableId) {
+    inv = (await Store.list('inventory', { strict: true })).find(i=>i.id===log.inventoryTableId);
+    if (!inv) row.inventoryTableId = null;
+    else if (givenBack > 0) {
+      const counted = inv.inventoryNumber!==null && inv.inventoryNumber!=='';
+      take = counted ? roundQty(Math.min(Number(inv.inventoryNumber), givenBack)) : 0;
+      // The log must record what it really took, or a later delete would
+      // give back too much.
+      if (take !== givenBack) row.deducted = take;
+    }
+  }
+  await restoreRows('meal_logs', [row]);
+  if (take > 0) await Store.update('inventory', inv.id, { inventoryNumber: roundQty(Number(inv.inventoryNumber) - take) });
 }
 
 let _lastMatches = [];
