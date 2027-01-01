@@ -144,6 +144,8 @@
   <!-- Step 1: brand search -->
   <div id="step1">
     <button class="btn btn-ghost btn-full" style="margin-bottom:1rem" onclick="openScanModal()">📷 Scan Barcode</button>
+    <button class="btn btn-ghost btn-full" style="margin-bottom:.35rem" onclick="pickReceipt()" aria-describedby="receiptPickHint">🧾 Receipt or Order Screenshot</button>
+    <p class="form-hint" id="receiptPickHint" style="margin-bottom:1rem;text-align:center">Adds everything you bought in one go.</p>
     <div class="form-group">
       <label for="brandSelect">Brand <span class="req">*</span></label>
       <select id="brandSelect" class="form-control" onchange="onBrandChange()">
@@ -316,9 +318,40 @@
 </div>
 </div>
 
+<!-- ══ RECEIPT MODAL ════════════════════════════════════════ -->
+<!-- No capture attribute: phones then offer both the camera (a paper receipt)
+     and the photo library (an order screenshot). -->
+<input type="file" id="receiptInput" accept="image/*" multiple style="display:none" onchange="handleReceiptFiles(event)" aria-label="Receipt photos or order screenshots"/>
+<div class="modal-backdrop" id="receiptModal">
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
+  <div class="modal-header">
+    <h2 id="receiptTitle">🧾 Add From Receipt</h2>
+    <button class="modal-close" onclick="closeModal('receiptModal')" aria-label="Close">✕</button>
+  </div>
+  <div id="receiptReading">
+    <p id="receiptStatus" role="status" style="font-weight:700;margin-bottom:.6rem"></p>
+    <progress id="receiptProgress" class="receipt-progress" max="1" value="0" aria-label="Reading progress"></progress>
+    <p class="form-hint">Read on this device. Your image is not uploaded or saved.</p>
+  </div>
+  <div id="receiptReview" style="display:none">
+    <p id="receiptSummary" role="status" class="form-hint" style="margin-bottom:.75rem"></p>
+    <div id="receiptItems"></div>
+    <details id="receiptOthers" class="receipt-others">
+      <summary id="receiptOthersTitle"></summary>
+      <div id="receiptOthersList"></div>
+    </details>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost" onclick="pickReceipt()" id="receiptRetry">Choose Another</button>
+    <button class="btn btn-primary" onclick="saveReceipt()" id="receiptSave">Add to Pantry</button>
+  </div>
+</div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="receipt.js"></script>
 <script src="pwa.js" defer></script>
 <script>
 (async () => {
@@ -1042,6 +1075,316 @@ async function saveNewExp() {
   closeModal('addExpModal');
   toast('Inventory entry added!','success');
   await renderInventory();
+}
+
+// ── Receipt / order screenshot import ─────────────────────────
+// Reading is in receipt.js. This half is the review screen: every line is
+// editable and nothing reaches the pantry until "Add to Pantry".
+let _receiptRun = 0;        // a newer scan, or closing the modal, orphans an older one
+let _receiptFoods = [];
+let _receiptStore = '';
+let _receiptOthers = [];
+let _receiptRowId = 0;
+
+function pickReceipt() { document.getElementById('receiptInput').click(); }
+
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function setReceiptStage(stage) {
+  document.getElementById('receiptReading').style.display = stage === 'reading' ? '' : 'none';
+  document.getElementById('receiptReview').style.display = stage === 'review' ? '' : 'none';
+  document.getElementById('receiptRetry').style.display = stage === 'review' ? '' : 'none';
+  document.getElementById('receiptSave').style.display = stage === 'review' ? '' : 'none';
+}
+
+async function handleReceiptFiles(e) {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+
+  const run = ++_receiptRun;
+  const modal = document.getElementById('receiptModal');
+  const stale = () => run !== _receiptRun || !modal.classList.contains('open');
+  const status = document.getElementById('receiptStatus');
+  const bar = document.getElementById('receiptProgress');
+
+  if (document.getElementById('addFoodModal').classList.contains('open')) closeModal('addFoodModal');
+  if (!modal.classList.contains('open')) openModal('receiptModal');
+  setReceiptStage('reading');
+  status.textContent = 'Getting the text reader ready…';
+  bar.removeAttribute('value');
+
+  try {
+    const [texts, foods] = await Promise.all([
+      readReceiptImages(files, p => {
+        if (stale()) return;
+        status.textContent = files.length > 1 ? `Reading ${files.length} images…` : 'Reading your image…';
+        bar.value = p;
+      }),
+      Store.list('food_items')
+    ]);
+    if (stale()) return;
+    showReceiptReview(texts.map(t => parseReceipt(t, foods)), foods);
+  } catch (err) {
+    if (stale()) return;
+    console.error(err);
+    closeModal('receiptModal');
+    toast(navigator.onLine ? 'Could not read that image' : 'Connect to the internet to scan', 'danger');
+  }
+}
+
+function showReceiptReview(results, foods) {
+  _receiptFoods = [...foods].sort((a, b) => `${a.brand} ${a.name}`.localeCompare(`${b.brand} ${b.name}`));
+  const { store, items, others } = mergeReceipts(results);
+  _receiptStore = store;
+  _receiptOthers = others;
+  const repeats = items.filter(i => i.seenIn > 1).length;
+
+  const list = document.getElementById('receiptItems');
+  list.innerHTML = '';
+  items.forEach(addReceiptRow);
+
+  const from = _receiptStore ? ` from ${_receiptStore}` : '';
+  document.getElementById('receiptSummary').textContent = items.length
+    ? `Found ${items.length} cat food ${items.length === 1 ? 'item' : 'items'}${from}. ${repeats ? `${repeats} ${repeats === 1 ? 'was' : 'were'} in more than one image and counted once. ` : ''}Check the names and counts, then add them.`
+    : _receiptOthers.length
+      ? 'No cat food recognized. If a line below is food, add it, or try a clearer photo.'
+      : 'No items found. Try a flat, well-lit photo that fills the frame.';
+
+  renderReceiptOthers();
+  document.getElementById('receiptOthers').open = !items.length && _receiptOthers.length > 0;
+  setReceiptStage('review');
+  syncReceiptSave();
+  const first = list.querySelector('input, select') || document.getElementById('receiptRetry');
+  first.focus({ preventScroll: true });
+}
+
+function renderReceiptOthers() {
+  document.getElementById('receiptOthers').style.display = _receiptOthers.length ? '' : 'none';
+  document.getElementById('receiptOthersTitle').textContent = `Other lines on the receipt (${_receiptOthers.length})`;
+  document.getElementById('receiptOthersList').innerHTML = _receiptOthers.map((o, i) => `
+    <div class="receipt-other">
+      <span>${escHtml(o.text)}</span>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="rescueReceiptLine(${i})" aria-label="Add ${escHtml(o.text)}">Add</button>
+    </div>`).join('');
+}
+
+function rescueReceiptLine(i) {
+  const [line] = _receiptOthers.splice(i, 1);
+  const row = addReceiptRow(line);
+  renderReceiptOthers();
+  syncReceiptSave();
+  row.querySelector('.r-food').focus();
+}
+
+function addReceiptRow(item) {
+  const n = ++_receiptRowId;
+  const row = document.createElement('fieldset');
+  row.className = 'receipt-item';
+  const opt = (v, cur, label = v) => `<option value="${escHtml(v)}"${v === cur ? ' selected' : ''}>${escHtml(label)}</option>`;
+  const chips = [...document.querySelectorAll('#proteinChips .multi-chip')].map(c => {
+    const on = item.proteins.includes(c.dataset.val);
+    return `<button type="button" class="multi-chip${on ? ' sel' : ''}" data-val="${c.dataset.val}" aria-pressed="${on}" onclick="toggleChip(this)">${c.textContent}</button>`;
+  }).join('');
+  const complete = item.brand && item.name && item.type && item.sizeNum;
+  const lookup = !complete && !item.foodId ? itemLookupUrl(item.code) : null;
+  const math = [
+    item.perPack > 1 ? `${item.bought} × pack of ${item.perPack}` : '',
+    item.seenIn > 1 ? `In ${item.seenIn} images, counted once` : ''
+  ].filter(Boolean).join('. ');
+
+  row.innerHTML = `
+    <legend class="sr-only">${escHtml(item.text)}</legend>
+    <div class="receipt-item-top">
+      <p class="receipt-raw">“${escHtml(item.text)}”${item.code ? ` · item ${escHtml(item.code.split(':')[1])}` : ''}</p>
+      <button type="button" class="modal-close r-remove" aria-label="Skip ${escHtml(item.text)}">✕</button>
+    </div>
+    <div class="form-group">
+      <label for="rFood${n}">Food</label>
+      <select id="rFood${n}" class="form-control r-food">
+        ${item.ambiguous ? '<option value="" selected>Choose which food this is</option>' : ''}
+        <option value="new"${!item.foodId && !item.ambiguous ? ' selected' : ''}>+ New food item</option>
+        ${_receiptFoods.map(f => opt(f.id, item.foodId, `${f.brand} ${f.name}${f.sizeNum ? ` · ${f.sizeNum} ${f.sizeUnit}` : ''}`)).join('')}
+      </select>
+    </div>
+    ${lookup ? `<p class="form-hint receipt-lookup">The receipt only gives an item number.
+      <a href="${lookup}" target="_blank" rel="noopener">Look it up on Target</a>, copy the product name, and paste it under Name. It is remembered for next time.</p>` : ''}
+    <details class="r-new">
+      <summary class="r-sum"></summary>
+      <div class="form-row">
+        <div class="form-group"><label for="rBrand${n}">Brand <span class="req">*</span></label>
+          <input id="rBrand${n}" class="form-control r-brand" value="${escHtml(item.brand)}"/></div>
+        <div class="form-group"><label for="rType${n}">Type <span class="req">*</span></label>
+          <select id="rType${n}" class="form-control r-type">
+            ${opt('', item.type, 'Select')}${['dry', 'wet', 'raw', 'freeze dried', 'all home-cooked', 'other'].map(t => opt(t, item.type)).join('')}
+          </select></div>
+      </div>
+      <div class="form-group"><label for="rName${n}">Name <span class="req">*</span></label>
+        <input id="rName${n}" class="form-control r-name" value="${escHtml(item.name)}"/></div>
+      <div class="form-row">
+        <div class="form-group"><label for="rSize${n}">Size <span class="req">*</span></label>
+          <input id="rSize${n}" type="number" min="0" step="any" class="form-control r-size" value="${item.sizeNum ?? ''}"/></div>
+        <div class="form-group"><label for="rUnit${n}">Unit</label>
+          <select id="rUnit${n}" class="form-control r-unit">${['oz', 'g', 'kg', 'lb', 'ml'].map(u => opt(u, item.sizeUnit)).join('')}</select></div>
+      </div>
+      <div class="form-group" role="group" aria-label="Protein type">
+        <span class="receipt-label">Protein Type</span>
+        <div class="multi-chip-wrap r-proteins">${chips}</div></div>
+    </details>
+    <div class="form-row">
+      <div class="form-group"><label for="rQty${n}">Units</label>
+        <input id="rQty${n}" type="number" min="0" step="any" class="form-control r-qty" value="${item.units}"${math ? ` aria-describedby="rMath${n}"` : ''}/>
+        ${math ? `<p class="form-hint" id="rMath${n}">${math}</p>` : ''}</div>
+      <div class="form-group"><label for="rExp${n}">Expires</label>
+        <input id="rExp${n}" type="text" inputmode="numeric" class="form-control r-exp" placeholder="MM/DD/YY" oninput="formatDateInput(this)"/></div>
+    </div>`;
+
+  const sel = row.querySelector('.r-food');
+  const details = row.querySelector('.r-new');
+  const val = c => row.querySelector(c).value.trim();
+  const sync = () => {
+    const isNew = sel.value === 'new';
+    details.style.display = isNew ? '' : 'none';
+    const hint = row.querySelector('.receipt-lookup');
+    if (hint) hint.style.display = isNew ? '' : 'none';
+    row.querySelector('.r-sum').textContent = val('.r-name')
+      ? `${val('.r-brand')} ${val('.r-name')}${val('.r-size') ? ` · ${val('.r-size')} ${val('.r-unit')}` : ''}${val('.r-type') ? ` · ${val('.r-type')}` : ''}`.trim()
+      : 'Food details';
+  };
+  sel.addEventListener('change', sync);
+  details.addEventListener('input', sync);
+  details.open = !complete;      // nothing to fix, so keep a long receipt short
+  row.dataset.code = item.code || '';
+  // A whole store title pasted as the name fills in everything else too.
+  row.querySelector('.r-name').addEventListener('paste', e => {
+    const text = (e.clipboardData?.getData('text') || '').trim();
+    const p = parseProductTitle(text, _receiptFoods);
+    if (!p.brand && !p.sizeNum) return;      // just a name: paste as normal
+    e.preventDefault();
+    if (p.foodId) sel.value = p.foodId;
+    row.querySelector('.r-name').value = p.name;
+    if (p.brand) row.querySelector('.r-brand').value = p.brand;
+    if (p.type) row.querySelector('.r-type').value = p.type;
+    if (p.sizeNum) { row.querySelector('.r-size').value = p.sizeNum; row.querySelector('.r-unit').value = p.sizeUnit; }
+    row.querySelectorAll('.r-proteins .multi-chip').forEach(c => {
+      const on = p.proteins.includes(c.dataset.val);
+      c.classList.toggle('sel', on); c.setAttribute('aria-pressed', String(on));
+    });
+    if (p.perPack > 1) row.querySelector('.r-qty').value = item.bought * p.perPack;
+    sync();
+  });
+  sync();
+  row.querySelector('.r-remove').addEventListener('click', () => {
+    const next = row.nextElementSibling || row.previousElementSibling;
+    row.remove();
+    syncReceiptSave();
+    (next ? next.querySelector('.r-food') : document.getElementById('receiptRetry')).focus();
+  });
+  document.getElementById('receiptItems').appendChild(row);
+  return row;
+}
+
+function syncReceiptSave() {
+  const n = document.querySelectorAll('#receiptItems .receipt-item').length;
+  const btn = document.getElementById('receiptSave');
+  btn.disabled = !n;
+  btn.style.display = n ? '' : 'none';
+  btn.textContent = n > 1 ? `Add ${n} Items to Pantry` : 'Add to Pantry';
+}
+
+// The first field in a row that still needs an answer, or null.
+function receiptRowProblem(row) {
+  const q = c => row.querySelector(c);
+  if (!q('.r-food').value) return [q('.r-food'), 'Choose which food this is'];
+  if (q('.r-food').value === 'new') {
+    for (const [c, what] of [['.r-brand', 'a brand'], ['.r-type', 'a type'], ['.r-name', 'a name'], ['.r-size', 'a size']]) {
+      if (!q(c).value.trim()) return [q(c), `New food needs ${what}`];
+    }
+  }
+  const exp = q('.r-exp').value.trim();
+  const iso = parseMDY(exp);
+  const when = iso ? new Date(iso + 'T00:00:00Z') : null;
+  if (exp && (!when || isNaN(when) || when.toISOString().slice(0, 10) !== iso)) return [q('.r-exp'), 'Enter the date as MM/DD/YY'];
+  return null;
+}
+
+async function saveReceipt() {
+  const rows = [...document.querySelectorAll('#receiptItems .receipt-item')];
+  for (const row of rows) {
+    const problem = receiptRowProblem(row);
+    if (problem) {
+      toast(problem[1], 'danger');
+      row.querySelector('.r-new').open = true;
+      problem[0].focus();
+      problem[0].scrollIntoView({ block: 'center' });
+      return;
+    }
+  }
+
+  const btn = document.getElementById('receiptSave');
+  btn.disabled = true;
+  btn.textContent = 'Adding…';
+  const run = _receiptRun;
+  const created = {};   // the same new food on two lines becomes one food, two entries
+  const learned = {};   // item numbers to remember, by food
+  let added = 0;
+  try {
+    for (const row of rows) {
+      const q = c => row.querySelector(c);
+      let foodId = q('.r-food').value;
+      if (foodId === 'new') {
+        const fields = {
+          brand: q('.r-brand').value.trim(), name: q('.r-name').value.trim(), type: q('.r-type').value,
+          sizeNum: Number(q('.r-size').value), sizeUnit: q('.r-unit').value
+        };
+        const key = JSON.stringify(fields).toLowerCase();
+        if (!created[key]) {
+          const now = new Date().toISOString();
+          const food = await Store.insert('food_items', { ...fields,
+            proteins: [...row.querySelectorAll('.r-proteins .sel')].map(c => c.dataset.val),
+            color: '', purchased: _receiptStore, createdDate: now, lastModifiedDate: now });
+          created[key] = food.id;
+        }
+        foodId = created[key];
+        // If the next write fails, a retry must add stock to this food
+        // rather than create it a second time.
+        const sel = q('.r-food');
+        sel.add(new Option(`${fields.brand} ${fields.name}`, foodId, true, true));
+        sel.dispatchEvent(new Event('change'));
+      }
+      const qty = q('.r-qty').value;
+      await Store.insert('inventory', { foodItemId: foodId,
+        expirationDate: parseMDY(q('.r-exp').value.trim()) || null,
+        inventoryNumber: qty !== '' ? Number(qty) : null });
+      row.remove();     // saved rows leave, so a retry never adds them twice
+      added++;
+      if (row.dataset.code) (learned[foodId] ||= new Set()).add(row.dataset.code);
+    }
+    if (run === _receiptRun && document.getElementById('receiptModal').classList.contains('open')) closeModal('receiptModal');
+    toast(`${added} ${added === 1 ? 'item' : 'items'} added! 🎉`, 'success');
+  } catch (err) {
+    console.error(err);   // Store has already shown the reason
+  }
+  await rememberItemCodes(learned);
+  syncReceiptSave();
+  await renderInventory();
+}
+
+// Saved last and allowed to fail: the stock is already in, and losing a code
+// only means matching that line again next time.
+async function rememberItemCodes(learned) {
+  const ids = Object.keys(learned);
+  if (!ids.length) return;
+  const foods = await Store.list('food_items');
+  for (const id of ids) {
+    const have = foods.find(f => f.id === id)?.storeCodes || [];
+    const codes = [...new Set([...have, ...learned[id]])];
+    if (codes.length === have.length) continue;
+    try { await Store.update('food_items', id, { storeCodes: codes }); }
+    catch (err) { console.error(err); return; }
+  }
 }
 
 // openModal/closeModal (focus-managed) live in app.js and apply globally.

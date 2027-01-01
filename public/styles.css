@@ -434,6 +434,40 @@ legend.form-legend {
   border-top: 1px solid var(--border);
 }
 
+/* ---------- Receipt import ---------- */
+.receipt-progress { width: 100%; height: 10px; accent-color: var(--primary); margin-bottom: .5rem; }
+.receipt-item {
+  min-width: 0;                 /* fieldsets otherwise refuse to shrink below their content */
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: .85rem; margin-bottom: .85rem;
+}
+.receipt-item > .form-row:last-child .form-group { margin-bottom: 0; }
+.receipt-item .form-row .form-group { min-width: 0; }
+.receipt-item-top { display: flex; align-items: flex-start; gap: .5rem; margin-bottom: .6rem; }
+.receipt-item-top .modal-close { flex-shrink: 0; }
+.receipt-raw { flex: 1; min-width: 0; font-size: .82rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.receipt-label {
+  display: block; font-size: .82rem; font-weight: 700; color: var(--text-muted);
+  letter-spacing: .03em; text-transform: uppercase;
+}
+.receipt-lookup { margin: -.4rem 0 .75rem; font-size: .82rem; line-height: 1.5; }
+.receipt-lookup a { text-decoration: underline; font-weight: 700; }
+.r-new { margin-bottom: .85rem; }
+.r-new[open] .r-sum { margin-bottom: .5rem; }
+.r-sum {
+  min-height: 44px; padding: .35rem 0; cursor: pointer;
+  font-size: .88rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere;
+}
+.receipt-others summary {
+  min-height: 44px; display: flex; align-items: center;
+  font-size: .85rem; font-weight: 700; color: var(--primary-d); cursor: pointer;
+}
+.receipt-other {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .5rem 0; border-top: 1px solid var(--border); font-size: .85rem;
+}
+.receipt-other span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
 /* ---------- Empty state ---------- */
 .empty-state {
   text-align: center; padding: 3rem 1.5rem;

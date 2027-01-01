@@ -27,6 +27,7 @@ create table public.food_items (
   color text,
   purchased text,
   photos text[] not null default '{}',
+  "storeCodes" text[] not null default '{}',
   "createdDate" timestamptz not null default now(),
   "lastModifiedDate" timestamptz not null default now()
 );
