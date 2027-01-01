@@ -366,6 +366,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="meal-form.js"></script>
 <script src="receipt.js"></script>
 <script src="pwa.js" defer></script>
 <script>
@@ -433,6 +434,9 @@ function openCardIds() {
 function restoreOpenCards(ids) {
   ids.forEach(id => { if (document.getElementById(id)) toggleCard(id); });
 }
+
+// Called by meal-form.js: a logged meal changes the stock shown here.
+function onMealSaved() { return renderInventory(); }
 
 async function renderInventory() {
   const q = (document.getElementById('searchInput').value || '').toLowerCase();
@@ -561,6 +565,7 @@ function renderFoodCard(a, windowDays) {
       ${invHTML}
       ${stockSummary}
       <div style="display:flex;gap:.5rem;margin-top:.75rem;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" onclick="openMealModal('${food.id}')" aria-label="Log food: ${escHtml(foodLabel)}">Log Food</button>
         <button class="btn btn-ghost btn-sm" onclick="openAddExp('${food.id}')">+ Add Expiration Date</button>
         <button class="btn btn-ghost btn-sm" onclick="editFood('${food.id}')">Edit Item</button>
         <button class="btn btn-danger btn-sm" onclick="deleteFoodItem('${food.id}')">Delete Item</button>

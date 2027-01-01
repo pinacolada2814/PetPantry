@@ -40,6 +40,7 @@ const SHELL = [
   'app.js',
   'petage.js',
   'receipt.js',
+  'meal-form.js',
   'config.js',
   'pwa.js',
   'manifest.json',
