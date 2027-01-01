@@ -91,8 +91,8 @@
     <h2 class="sr-only">Filter by pantry status</h2>
     <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
       <div class="filter-chips" id="statusFilter" style="margin:0">
-        <button class="chip active" data-status="" aria-pressed="true" onclick="setStatusFilter(this,'')">All</button>
-        <button class="chip" data-status="in" aria-pressed="false" onclick="setStatusFilter(this,'in')">In Stock</button>
+        <button class="chip" data-status="" aria-pressed="false" onclick="setStatusFilter(this,'')">All</button>
+        <button class="chip active" data-status="in" aria-pressed="true" onclick="setStatusFilter(this,'in')">In Stock</button>
         <button class="chip" data-status="soon" aria-pressed="false" onclick="setStatusFilter(this,'soon')">Expiring Soon</button>
         <button class="chip" data-status="past" aria-pressed="false" onclick="setStatusFilter(this,'past')">Expired</button>
         <button class="chip" data-status="low" aria-pressed="false" onclick="setStatusFilter(this,'low')">Low Stock</button>
@@ -383,7 +383,7 @@ const BRANDS = ['home-made','Weruva','Weruva BFF','Instinct','Tiki Cat','Wellnes
   'Blue Buffalo','Nulo','Royal Canin','other'];
 
 let typeFilter = '';
-let statusFilterVal = '';
+let statusFilterVal = 'in'; // must match the chip marked active in the HTML
 let _addExpFoodId = null;
 const renderInventoryDebounced = debounce(renderInventory, 250);
 
@@ -985,6 +985,14 @@ async function saveFoodItem() {
 
   closeModal('addFoodModal');
   toast(editId ? 'Food item updated!':'Food item added! 🎉','success');
+
+  // A food added with nothing on hand is out of stock, so the default In Stock
+  // view would hide what was just saved. Show everything instead.
+  if (!editId && statusFilterVal && statusFilterVal !== 'out'
+      && foodStock(food, await Store.list('inventory')).level === 'out') {
+    statusFilterVal = '';
+    selectChip('statusFilter', document.querySelector('#statusFilter [data-status=""]'));
+  }
   await renderInventory();
 }
 
