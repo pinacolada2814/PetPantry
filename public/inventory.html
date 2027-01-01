@@ -92,6 +92,7 @@
     <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
       <div class="filter-chips" id="statusFilter" style="margin:0">
         <button class="chip active" data-status="" aria-pressed="true" onclick="setStatusFilter(this,'')">All</button>
+        <button class="chip" data-status="in" aria-pressed="false" onclick="setStatusFilter(this,'in')">In Stock</button>
         <button class="chip" data-status="soon" aria-pressed="false" onclick="setStatusFilter(this,'soon')">Expiring Soon</button>
         <button class="chip" data-status="past" aria-pressed="false" onclick="setStatusFilter(this,'past')">Expired</button>
         <button class="chip" data-status="low" aria-pressed="false" onclick="setStatusFilter(this,'low')">Low Stock</button>
@@ -260,7 +261,7 @@
       <div class="form-group">
         <label for="fQty">Inventory Qty</label>
         <input id="fQty" type="number" min="0" step="any" class="form-control" placeholder="Optional"/>
-        <p class="form-hint">Leave blank to skip tracking</p>
+        <p class="form-hint">Leave blank to skip counting. A food with no entries shows as out of stock.</p>
       </div>
     </div>
     <div class="form-group">
@@ -446,7 +447,9 @@ async function renderInventory() {
   renderPantryAlert(annotated, windowDays);
 
   let visible = annotated;
-  if (statusFilterVal === 'soon')      visible = visible.filter(a => a.expiry === 'soon');
+  // In stock is everything not out, so uncounted foods are included.
+  if (statusFilterVal === 'in')        visible = visible.filter(a => a.stock.level !== 'out');
+  else if (statusFilterVal === 'soon') visible = visible.filter(a => a.expiry === 'soon');
   else if (statusFilterVal === 'past') visible = visible.filter(a => a.expiry === 'past');
   else if (statusFilterVal === 'low')  visible = visible.filter(a => a.stock.level === 'low');
   else if (statusFilterVal === 'out')  visible = visible.filter(a => a.stock.level === 'out');
@@ -539,6 +542,9 @@ function renderFoodCard(a, windowDays) {
       </div>
       <svg class="card-chevron" id="chev-${food.id}" viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
     </div>
+    ${stock.level === 'out' ? `<div class="card-restock">
+      <button class="btn btn-primary btn-sm" onclick="openAddExp('${food.id}', true)" aria-label="Restock ${escHtml(foodLabel)}">Restock</button>
+    </div>` : ''}
     <div class="card-body" id="cb-${food.id}">
       ${photoStrip}
       ${invHTML}
@@ -836,12 +842,16 @@ function openScannedItemForm(p) {
 async function onBrandChange() {
   const brand = document.getElementById('brandSelect').value;
   if (!brand) { document.getElementById('existingItems').innerHTML=''; document.getElementById('newItemBtn').style.display='none'; return; }
-  const foods = (await Store.list('food_items')).filter(f => f.brand === brand);
+  // 'other' covers every brand the picker doesn't list, so show those foods
+  // with their real brand names.
+  const other = brand === 'other';
+  const foods = (await Store.list('food_items')).filter(f =>
+    f.brand === brand || (other && !BRANDS.includes(f.brand)));
   const el = document.getElementById('existingItems');
   if (foods.length) {
     el.innerHTML = `<p style="font-size:.8rem;color:var(--text-muted);margin-bottom:.5rem">You already have these items. Select one to add more inventory:</p>` +
       foods.map(f => `<button class="btn btn-ghost btn-full" style="margin-bottom:.35rem;justify-content:flex-start"
-        onclick="quickAddExp('${f.id}')">${f.name} <span style="margin-left:auto;font-size:.75rem;color:var(--text-muted)">${f.type} · ${f.sizeNum} ${f.sizeUnit}</span></button>`).join('');
+        onclick="quickAddExp('${f.id}')">${escHtml(other ? `${f.brand} ${f.name}` : f.name)} <span style="margin-left:auto;font-size:.75rem;color:var(--text-muted)">${f.type} · ${f.sizeNum} ${f.sizeUnit}</span></button>`).join('');
   } else { el.innerHTML = ''; }
   document.getElementById('newItemBtn').style.display = '';
 }
@@ -1062,10 +1072,11 @@ async function deleteInventoryEntry(invId) {
 // ── Add new expiration date ───────────────────────────────────
 // Takes only the food id and reads the name back from the record, rather
 // than being handed a display label through an inline onclick attribute.
-async function openAddExp(foodId) {
+async function openAddExp(foodId, restock = false) {
   const food = (await Store.list('food_items')).find(f=>f.id===foodId);
   if (!food) return;
   _addExpFoodId = foodId;
+  document.getElementById('addExpTitle').textContent = restock ? 'Restock' : 'Add Expiration / Inventory';
   document.getElementById('addExpFoodName').textContent = `${food.brand} ${food.name}`;
   document.getElementById('newExpDate').value='';
   document.getElementById('newExpQty').value='';

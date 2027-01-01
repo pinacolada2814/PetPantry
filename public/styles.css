@@ -217,6 +217,8 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .card-header .card-title p { font-size: .78rem; color: var(--text-muted); margin-top: 2px; }
 .card-chevron { transition: transform var(--transition); color: var(--text-muted); }
 .card-chevron.open { transform: rotate(180deg); }
+/* lines up with the card title, past the 40px icon */
+.card-restock { padding: 0 1rem .85rem calc(1.75rem + 40px); }
 .card-body { padding: 0 1rem 1rem; display: none; }
 .card-body.open { display: block; }
 
