@@ -322,6 +322,17 @@
 </div>
 </div>
 
+<!-- ══ PHOTO MODAL ══════════════════════════════════════════ -->
+<div class="modal-backdrop" id="photoModal">
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle">
+  <div class="modal-header">
+    <h2 id="photoModalTitle"></h2>
+    <button class="modal-close" onclick="closeModal('photoModal')" aria-label="Close">✕</button>
+  </div>
+  <img id="photoModalImg" class="photo-full" alt=""/>
+</div>
+</div>
+
 <!-- ══ RECEIPT MODAL ════════════════════════════════════════ -->
 <!-- No capture attribute: phones then offer both the camera (a paper receipt)
      and the photo library (an order screenshot). -->
@@ -529,7 +540,7 @@ function renderFoodCard(a, windowDays) {
     : typeIcon(food.type);
   const photoStrip = photos.length
     ? `<div class="card-photo-strip">${photos.map((url,i) =>
-        `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${foodLabel} photo ${i+1}"/></a>`).join('')}</div>`
+        `<button type="button" onclick="openPhoto(this)" aria-haspopup="dialog"><img src="${url}" alt="${escHtml(foodLabel)} photo ${i+1}"/></button>`).join('')}</div>`
     : '';
 
   return `<div class="card">
@@ -556,6 +567,17 @@ function renderFoodCard(a, windowDays) {
       </div>
     </div>
   </div>`;
+}
+
+// Shows a food photo full size over the pantry. The thumbnail already holds
+// the full image and its label, so both are read straight from it.
+function openPhoto(btn) {
+  const thumb = btn.querySelector('img');
+  const full = document.getElementById('photoModalImg');
+  full.src = thumb.src;
+  full.alt = thumb.alt;
+  document.getElementById('photoModalTitle').textContent = thumb.alt;
+  openModal('photoModal');
 }
 
 // ── Needs-attention summary ───────────────────────────────────
