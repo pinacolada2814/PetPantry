@@ -569,15 +569,37 @@ function renderPantryAlert(annotated, windowDays) {
   const line = (items, pill, cls, suffix = () => '') => items.map(a =>
     `<li><span class="status-pill ${cls}">${pill}</span> <strong>${name(a)}</strong>${suffix(a)}</li>`).join('');
 
+  const count = expired.length + out.length + soon.length + low.length;
+  const open = !isPantryAlertCollapsed();
+
   el.innerHTML = `<div class="pantry-alert" role="status">
-    <h2>🔔 Needs attention</h2>
-    <ul>
+    <h2><button type="button" class="pantry-alert-toggle" id="pantryAlertToggle" aria-expanded="${open}" aria-controls="pantryAlertList" onclick="togglePantryAlert()">
+      <span>🔔 Needs attention (${count})</span>
+      <svg class="card-chevron${open ? ' open' : ''}" viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </button></h2>
+    <ul id="pantryAlertList"${open ? '' : ' hidden'}>
       ${line(expired, 'Expired', 'danger')}
       ${line(out, 'Out of stock', 'danger')}
       ${line(soon, 'Expiring soon', 'warn', () => `- within ${windowDays} days`)}
       ${line(low, 'Low stock', 'warn', a => `- ${fmtQty(a.stock.total)} left`)}
     </ul>
   </div>`;
+}
+
+// Expanded unless the user collapsed it. The choice is remembered per device,
+// because the banner is rebuilt on every stock change and page load. The count
+// stays in the heading so a collapsed banner still shows there is something to do.
+const ALERT_COLLAPSED_KEY = 'pp_alert_collapsed';
+function isPantryAlertCollapsed() {
+  return localStorage.getItem(ALERT_COLLAPSED_KEY) === '1';
+}
+function togglePantryAlert() {
+  const toggle = document.getElementById('pantryAlertToggle');
+  const open = toggle.getAttribute('aria-expanded') !== 'true';
+  localStorage.setItem(ALERT_COLLAPSED_KEY, open ? '0' : '1');
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.querySelector('.card-chevron').classList.toggle('open', open);
+  document.getElementById('pantryAlertList').hidden = !open;
 }
 
 function typeIcon(t) {
