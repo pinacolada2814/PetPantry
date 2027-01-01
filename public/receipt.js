@@ -82,7 +82,7 @@ const NOISE = new RegExp([
 
 const PRICE = /(?:\$\s?\d{1,4}[.,]\s?\d{2}|\b\d{1,4}\.\d{2}\b)(?:\s*\/?\s*(?:ea(?:ch)?)\b)?/gi;
 const PROTEIN_WORDS = {
-  chicken: /\b(chicken|chkn|chk)\b/i, duck: /\bduck\b/i, rabbit: /\brabbit\b/i,
+  chicken: /\b(chicken|chkn|chk)\b/i, turkey: /\b(turkey|turk)\b/i, duck: /\bduck\b/i, rabbit: /\brabbit\b/i,
   beef: /\bbeef\b/i, tuna: /\b(tuna|ahi|skipjack)\b/i, salmon: /\b(salmon|slmn)\b/i,
   'all other fish': /\b(mackerel|sardines?|whitefish|cod|herring|trout|tilapia|pollock|ocean ?fish|six fish|fish)\b/i,
   shrimp: /\b(shrimp|prawns?)\b/i,

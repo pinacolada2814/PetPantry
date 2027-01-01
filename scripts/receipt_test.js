@@ -184,6 +184,7 @@ test('overlapping screenshots: repeats counted once, cut-off items set aside', (
     ['Tender Chicken Flavor', 2, 2],
     ['Perfect Portions Healthy Chicken Flavor Pate Kitten', 1, 1],
     ['Classic Paté Gourmet Tender Turkey Feast Kitten', 1, 1]]);
+  assert.deepEqual(r.items.map(i => i.proteins), [['turkey'], ['chicken'], ['chicken'], ['turkey']]);
   assert.deepEqual(r.others.map(o => o.text), ['IAMS Perfect Portions Healthy']);
 });
 
