@@ -65,7 +65,7 @@ Used standing in a kitchen at feeding time, usually one-handed on a phone; also 
 
 Supporting workflows: adding a food item (via curated brand list, custom entry, camera barcode scan against Open Food Facts / Open Pet Food Facts, or a photo of a receipt or online order), tracking one or more inventory entries per food item, logging a meal against a pet + food with auto-derived serving size, managing multiple pet profiles, and reviewing meal history filtered by date range.
 
-A demo mode (shipped 2026-08-19) lets a visitor use a fully working copy of the app with no account, backed by a localStorage data layer seeded with sample pets, food, and meals. It is reachable at `/demo` and is the path most first-time evaluators will take, so it has to stay representative of the real app rather than drifting into a stale sales fixture.
+A demo mode (shipped 2026-08-19) lets a visitor use a fully working copy of the app with no account, backed by a localStorage data layer seeded with sample pets, food, and meals. It also offers a sample receipt (`public/images/demo-receipt.png`, drawn by `scripts/make_demo_receipt.py`), read by the same importer as a real one. It is reachable at `/demo` and is the path most first-time evaluators will take, so it has to stay representative of the real app rather than drifting into a stale sales fixture.
 
 ## Capabilities and Constraints
 

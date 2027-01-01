@@ -12,7 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500&family=Onest:wght@400;500&display=swap" rel="stylesheet"/>
 <style>
 /* Hallmark · shape: Workbench · genre: modern-minimal · theme: Ultraviolet (deal 3/3, seed cat-food-pantry-meal-ed79·0fa35f1c·2026-11-15·r1) · redesign: full
- * hero: Stage · nav: floating pill · footer: colophon · imagery: screenshots 4 (capture.mjs), 1 photograph (the user's own) · signature: the real pantry screen in the hero, its four warnings legible at the size the page shows it · ultraviolet: lavender
+ * hero: Stage · nav: floating pill · footer: colophon · imagery: screenshots 5, 1 photograph (the user's own) · signature: the real pantry screen in the hero, its four warnings legible at the size the page shows it · ultraviolet: lavender
  * axes: light/geometric-sans/cool · posture: committed · contrast: pass · fold: pass · draw: 79e81c · v2.0.0 */
 /* Hallmark · copy: the hero head and its line are the owner’s own words, restored verbatim from the old page on request · 19, 58 and 69 report against them as notes */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R5 V4 · weakest: H, the hero screen is a busy list; cropped it to the warning panel and let the head carry the screen */
@@ -29,6 +29,7 @@
 /* Hallmark · hero-review: not run · the page was written in one pass; the finish review found one thing a hero review would have caught (the 1280 crop), now fixed */
 /* Hallmark · finish-review: subagent · 7 findings · 6 resolved, 1 partial · partial: 58, the page runs 520 visible words against 450, and the words are the owner's */
 /* Hallmark · the photograph keeps its own colours · the user asked for no tint, so Ultraviolet's "photographs pulled into the violet" is dropped on this one image; its frame and radius stay */
+/* Hallmark · added the receipt screen, its feature row and two questions, and a scoop line under meal logging · the app gained both on 2026-12-10 and 2027-01-01 */
 /* Hallmark · dismissed 23 · the accent-tinted rule is the scaffold's photo treatment, and no slot on this page takes it any more */
 @import url("./tokens.css");
 @import url("./base.css");
@@ -121,8 +122,8 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
   padding-block: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
 .lane__name { font-family: var(--font-display); font-weight: 500; font-size: var(--text-title); line-height: 1.15; text-transform: lowercase; }
 .lane__state { color: var(--color-ink-2); max-width: 54ch; }
-/* ── pinned: three screens ────────────────────────── */
-.screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-columns); margin-top: var(--space-2xl); }
+/* ── pinned: four screens ─────────────────────────── */
+.screens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap-columns); margin-top: var(--space-2xl); }
 .screens figure { display: flex; flex-direction: column; gap: var(--space-md); margin: 0; min-width: 0; }
 .screens figure > div:last-child { order: -1; }
 .screens h3 { margin-bottom: var(--space-2xs); }
@@ -251,7 +252,7 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
     </div>
     <figure class="hero__figure">
       <div class="hero__shot" data-slot="pantry-wide" data-kind="product">
-        <img src="images/screens/app-hero.png" alt="The Pet Pantry food inventory on a phone: five foods, with one expired, one out of stock, one expiring within seven days and one down to two." width="780" height="1328" fetchpriority="high"/>
+        <img src="images/screens/app-hero.png" alt="The Pet Pantry food inventory on a phone: five foods, with one expired, one out of stock, one expiring within seven days and one low, with 1.95 bags left." width="780" height="1328" fetchpriority="high"/>
       </div>
       <figcaption>the demo pantry, on a phone. nothing to install.</figcaption>
     </figure>
@@ -271,14 +272,18 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
         <p class="lane__state">Know exactly what you have, grouped by expiration date. Color-coded alerts tell you what’s expiring soon so nothing goes to waste.</p>
       </div>
       <div class="lane reveal" style="--i:1">
-        <div class="lane__name">Meal Logging</div>
-        <p class="lane__state">Log every meal with one tap. Inventory auto-deducts when you feed your cat- or skip tracking entirely and just log meals for fun.</p>
+        <div class="lane__name">Add From a Receipt</div>
+        <p class="lane__state">Photograph the receipt, or screenshot the order. Pet Pantry picks out the cat food and the counts, and you check the list before anything is added.</p>
       </div>
       <div class="lane reveal" style="--i:2">
+        <div class="lane__name">Meal Logging</div>
+        <p class="lane__state">Log every meal with one tap. Inventory auto-deducts when you feed your cat- or skip tracking entirely and just log meals for fun. Dry food goes by the scoop, and only that much comes off the bag.</p>
+      </div>
+      <div class="lane reveal" style="--i:3">
         <div class="lane__name">Multi-Pet Profiles</div>
         <p class="lane__state">Have more than one cat? No problem. Create profiles for all your pets and track each one’s meals and food preferences separately.</p>
       </div>
-      <div class="lane reveal" style="--i:3">
+      <div class="lane reveal" style="--i:4">
         <div class="lane__name">Cat Ratings</div>
         <p class="lane__state">Let your cat rate their meals! Log a 1-5 star rating so you always remember which foods were a hit and which were a flop.</p>
       </div>
@@ -286,13 +291,13 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
   </div>
 </section>
 
-<!-- ══ THREE SCREENS ══════════════════════ -->
+<!-- ══ FOUR SCREENS ═══════════════════════ -->
 <section class="container" id="how" style="padding-block:var(--space-3xl) var(--space-2xl)">
   <div class="lanes__head">
-    <h2>three screens, in the order you fill them</h2>
+    <h2>four screens, in the order you fill them</h2>
     <p class="lead">No apps to download and no subscription. It opens in the browser, or sits on your home screen.</p>
   </div>
-  <div class="screens" role="group" tabindex="0" aria-label="Three screens of the app, side by side">
+  <div class="screens" role="group" tabindex="0" aria-label="Four screens of the app, side by side">
     <figure>
       <div class="shot-phone" data-slot="screen-pantry" data-kind="product" style="aspect-ratio: 390 / 772">
         <img src="images/screens/app-pantry.png" alt="The pantry screen on a phone: five foods, with one expired, one out of stock, one expiring soon and one low." width="780" height="1544" loading="lazy"/>
@@ -303,12 +308,21 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
       </div>
     </figure>
     <figure>
-      <div class="shot-phone" data-slot="screen-meals" data-kind="product" style="aspect-ratio: 390 / 732">
-        <img src="images/screens/app-meals.png" alt="The meal log, showing four meals with the cat, the food, the serving and a rating out of five." width="780" height="1464" loading="lazy"/>
+      <div class="shot-phone" data-slot="screen-receipt" data-kind="product" style="aspect-ratio: 390 / 732">
+        <img src="images/screens/app-receipt.png" alt="The receipt screen: three cat foods read from a receipt, each with the food it matched, a count and a space for the expiry date." width="780" height="1464" loading="lazy"/>
+      </div>
+      <div>
+        <h3>the receipt</h3>
+        <p>After a shop, skip the typing. One photo fills in the list, and you fix anything it misread.</p>
+      </div>
+    </figure>
+    <figure>
+      <div class="shot-phone" data-slot="screen-meals" data-kind="product" style="aspect-ratio: 390 / 676">
+        <img src="images/screens/app-meals.png" alt="The meal log, showing meals, one of them two scoops of dry food, with the cat, the food, the serving and a rating out of five." width="780" height="1352" loading="lazy"/>
       </div>
       <div>
         <h3>the meals</h3>
-        <p>Then log a meal: one cat, one food, one tap. The can comes off the count by itself.</p>
+        <p>Then log a meal: one cat, one food, one tap. The can, or the scoop, comes off the count by itself.</p>
       </div>
     </figure>
     <figure>
@@ -354,6 +368,7 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
       <tr><th scope="row">account</th><td>An email and a password. The demo needs neither.</td></tr>
       <tr><th scope="row">on a phone</th><td>Add it to the home screen and it opens like an app.</td></tr>
       <tr><th scope="row">offline</th><td>The app shell is cached, so it opens without a signal.</td></tr>
+      <tr><th scope="row">receipts</th><td>Read on your device. The photo is never uploaded or saved.</td></tr>
       <tr><th scope="row">your data</th><td>Yours. Every row is scoped to your account in the database.</td></tr>
     </tbody>
   </table>
@@ -365,11 +380,19 @@ figcaption { font-family: var(--font-display); font-weight: 500; font-size: var(
   <div class="qa__rows">
       <div class="qa__row">
         <h3>can i look around first?</h3>
-        <p>Open the demo: a pantry already in it, nothing saved to an account, reset it whenever you like.</p>
+        <p>Open the demo: a pantry already in it, a sample receipt to scan, nothing saved to an account. Reset it whenever you like.</p>
+      </div>
+      <div class="qa__row">
+        <h3>do i have to type it all in?</h3>
+        <p>No. Photograph the receipt, screenshot the order, or scan a barcode. Typing is there for the rest.</p>
       </div>
       <div class="qa__row">
         <h3>what if i don’t count cans?</h3>
         <p>Leave the quantity empty. Meals still get logged and rated, and nothing is deducted.</p>
+      </div>
+      <div class="qa__row">
+        <h3>what about dry food?</h3>
+        <p>Tell it what a scoop weighs, once. After that each scoop takes its share off the bag.</p>
       </div>
       <div class="qa__row">
         <h3>more than one cat?</h3>
