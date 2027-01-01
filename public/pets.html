@@ -198,8 +198,17 @@ async function deletePet(id, name) {
     message: `Delete ${name || 'this pet'}? Meal logs already recorded for them will show as "Unknown pet" and can't be reassigned to another pet.`
   });
   if (!ok) return;
+  const [pets, allLogs] = await Promise.all([
+    Store.list('pets', { strict: true }), Store.list('meal_logs', { strict: true })]);
+  const pet = pets.find(p=>p.id===id);
+  if (!pet) { await renderPets(); return; }
+  const logs = allLogs.filter(l=>l.petId===id);
   await Store.remove('pets', id);
-  toast('Pet removed','warning');
+  undoToast('Pet removed', async () => {
+    await restoreRows('pets', [pet]);
+    await relinkMeals(logs, 'petId');
+    await renderPets();
+  });
   await renderPets();
 }
 

@@ -163,10 +163,12 @@ const Auth = {
 
 // ── Store (Supabase-backed data access, or local demo data) ─
 const Store = {
-  async list(table) {
+  // strict throws on a failed read instead of returning []. Deletes use it, so
+  // a dropped connection can't pass for "nothing to put back" on undo.
+  async list(table, { strict = false } = {}) {
     if (isDemoMode()) return loadDemoData()[table] || [];
     const { data, error } = await sb.from(table).select('*');
-    if (error) { toast(error.message, 'danger'); return []; }
+    if (error) { toast(error.message, 'danger'); if (strict) throw error; return []; }
     return data || [];
   },
   async insert(table, row) {
@@ -260,14 +262,96 @@ async function deleteFoodPhoto(url) {
 }
 
 // ── Toast ────────────────────────────────────────────────────
-function toast(msg, type = '') {
+function toastWrap() {
   let wrap = document.querySelector('.toast-wrap');
   if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; document.body.appendChild(wrap); }
+  return wrap;
+}
+function toast(msg, type = '') {
   const t = document.createElement('div');
   t.className = 'toast' + (type ? ' ' + type : '');
   t.textContent = msg;
-  wrap.appendChild(t);
+  toastWrap().appendChild(t);
   setTimeout(() => t.remove(), 3200);
+}
+
+// ── Undo after a delete ──────────────────────────────────────
+// The row is really deleted straight away; undo inserts it again under its
+// old id. One undo is open at a time: a second delete makes the first final,
+// so undos can't run out of order (an entry before the food it belongs to).
+const UNDO_MS = 8000;
+let _pendingUndo = null;
+
+// onUndo puts everything back and re-renders. onFinal runs only if the delete
+// stands, for cleanup that can't be reversed, like erasing photos.
+function undoToast(msg, onUndo, onFinal) {
+  finalizeUndo();
+  const t = document.createElement('div');
+  t.className = 'toast warning toast-undo';
+  t.setAttribute('role', 'status');
+  const label = document.createElement('span');
+  label.textContent = msg;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = 'Undo';
+  t.append(label, btn);
+  toastWrap().appendChild(t);
+
+  const entry = { el: t, onFinal, timer: 0 };
+  const expire = () => {
+    // Don't pull the button away from someone who is about to press it.
+    if (t.matches(':hover') || t.contains(document.activeElement)) { entry.timer = setTimeout(expire, 1000); return; }
+    if (_pendingUndo === entry) finalizeUndo();
+  };
+  entry.timer = setTimeout(expire, UNDO_MS);
+  _pendingUndo = entry;
+
+  btn.addEventListener('click', async () => {
+    if (_pendingUndo !== entry) return;
+    _pendingUndo = null;
+    clearTimeout(entry.timer);
+    btn.disabled = true;
+    try {
+      await onUndo();
+      t.remove();
+      toast('Restored', 'success');
+    } catch (err) {
+      console.error(err);   // Store has already shown the reason
+      t.remove();
+      // Every restore step skips what is already back, so a retry is safe.
+      // onFinal is dropped: part of the item may exist again and need it.
+      undoToast("Couldn't undo that fully", onUndo);
+    }
+  });
+}
+
+function finalizeUndo() {
+  const entry = _pendingUndo;
+  if (!entry) return;
+  _pendingUndo = null;
+  clearTimeout(entry.timer);
+  entry.el.remove();
+  if (entry.onFinal) Promise.resolve(entry.onFinal()).catch(err => console.error(err));
+}
+window.addEventListener('pagehide', finalizeUndo);
+
+// Re-inserts only rows that are gone. The database cascades deletes but demo
+// mode doesn't, so the same undo has to cope with children still being there.
+async function restoreRows(table, rows) {
+  if (!rows.length) return;
+  const have = new Set((await Store.list(table, { strict: true })).map(r => r.id));
+  for (const row of rows) { if (!have.has(row.id)) await Store.insert(table, row); }
+}
+
+// Points meal logs back at a restored pet or stock entry. Skips logs deleted
+// or reassigned in the meantime.
+async function relinkMeals(logs, field) {
+  if (!logs.length) return;
+  const now = new Map((await Store.list('meal_logs', { strict: true })).map(l => [l.id, l]));
+  for (const log of logs) {
+    const cur = now.get(log.id);
+    if (cur && !cur[field]) await Store.update('meal_logs', log.id, { [field]: log[field] });
+  }
 }
 
 // ── Date helpers ─────────────────────────────────────────────

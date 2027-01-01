@@ -1007,9 +1007,23 @@ async function deleteFoodItem(foodId) {
     message: `Delete "${food.brand} ${food.name}"? This also removes all of its expiration/inventory entries. Past meal logs for this food keep their saved label, but you won't be able to log new meals against it.`
   });
   if (!ok) return;
-  for (const url of (food.photos||[])) { await deleteFoodPhoto(url); }
+  // Deleting a food takes its entries with it and unlinks their meals, so
+  // all three are kept for undo.
+  const [allInvs, allLogs] = await Promise.all([
+    Store.list('inventory', { strict: true }), Store.list('meal_logs', { strict: true })]);
+  const invs = allInvs.filter(i=>i.foodItemId===foodId);
+  const invIds = new Set(invs.map(i=>i.id));
+  const logs = allLogs.filter(l=>invIds.has(l.inventoryTableId));
   await Store.remove('food_items', foodId);
-  toast('Food item deleted', 'warning');
+  undoToast('Food item deleted', async () => {
+    await restoreRows('food_items', [food]);
+    await restoreRows('inventory', invs);
+    await relinkMeals(logs, 'inventoryTableId');
+    await renderInventory();
+  }, async () => {
+    // Photos can't be brought back, so they go only once undo has lapsed.
+    for (const url of (food.photos||[])) { await deleteFoodPhoto(url); }
+  });
   await renderInventory();
 }
 
@@ -1062,10 +1076,19 @@ async function saveAdjust(invId, foodId) {
 }
 
 async function deleteInventoryEntry(invId) {
-  const ok = await confirmModal({ title: 'Delete entry?', message: 'Delete this expiration/inventory entry? This cannot be undone.' });
+  const ok = await confirmModal({ title: 'Delete entry?', message: 'Delete this expiration/inventory entry?' });
   if (!ok) return;
+  const [invs, allLogs] = await Promise.all([
+    Store.list('inventory', { strict: true }), Store.list('meal_logs', { strict: true })]);
+  const inv = invs.find(i=>i.id===invId);
+  if (!inv) { await renderInventory(); return; }
+  const logs = allLogs.filter(l=>l.inventoryTableId===invId);
   await Store.remove('inventory', invId);
-  toast('Entry removed', 'warning');
+  undoToast('Entry removed', async () => {
+    await restoreRows('inventory', [inv]);
+    await relinkMeals(logs, 'inventoryTableId');
+    await renderInventory();
+  });
   await renderInventory();
 }
 
