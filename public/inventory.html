@@ -962,12 +962,10 @@ async function editFood(foodId) {
   if (!food) return;
   document.getElementById('editFoodId').value = foodId;
   document.getElementById('addFoodTitle').textContent = 'Edit Food Item';
-  const knownBrand = BRANDS.includes(food.brand);
-  document.getElementById('brandSelect').value = knownBrand ? food.brand : 'other';
-  const fBrand = document.getElementById('fBrand');
-  if (knownBrand) { fBrand.setAttribute('readonly','readonly'); document.getElementById('fBrandHint').style.display='none'; }
-  else { fBrand.removeAttribute('readonly'); document.getElementById('fBrandHint').style.display=''; }
-  fBrand.value = food.brand;
+  document.getElementById('brandSelect').value = BRANDS.includes(food.brand) ? food.brand : 'other';
+  showStep2();
+  // showStep2 blanks the brand for 'other', so fill it in afterwards.
+  document.getElementById('fBrand').value = food.brand;
   document.getElementById('fName').value  = food.name;
   document.getElementById('fType').value  = food.type;
   document.getElementById('fColor').value = food.color||'';
@@ -988,7 +986,6 @@ async function editFood(foodId) {
   _photoItems = (food.photos||[]).map(url => ({ existing: true, url, previewUrl: url }));
   _originalPhotoUrls = food.photos||[];
   renderPhotoGrid();
-  showStep2();
   openModal('addFoodModal');
 }
 
