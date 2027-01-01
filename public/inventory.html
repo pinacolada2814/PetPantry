@@ -146,6 +146,8 @@
     <button class="btn btn-ghost btn-full" style="margin-bottom:1rem" onclick="openScanModal()">📷 Scan Barcode</button>
     <button class="btn btn-ghost btn-full" style="margin-bottom:.35rem" onclick="pickReceipt()" aria-describedby="receiptPickHint">🧾 Receipt or Order Screenshot</button>
     <p class="form-hint" id="receiptPickHint" style="margin-bottom:1rem;text-align:center">Adds everything you bought in one go.</p>
+    <!-- Demo only: a visitor trying the app rarely has a cat food receipt to hand. -->
+    <button class="btn btn-ghost btn-full" id="sampleReceiptBtn" style="margin-bottom:1rem;display:none" onclick="trySampleReceipt()">✨ Try a Sample Receipt</button>
     <div class="form-group">
       <label for="brandSelect">Brand <span class="req">*</span></label>
       <select id="brandSelect" class="form-control" onchange="onBrandChange()">
@@ -1099,11 +1101,28 @@ function setReceiptStage(stage) {
   document.getElementById('receiptSave').style.display = stage === 'review' ? '' : 'none';
 }
 
+if (isDemoMode()) document.getElementById('sampleReceiptBtn').style.display = '';
+
+// The demo's sample goes through the same reader as a visitor's own photo, so
+// what they see is the feature and not a mock-up of it.
+async function trySampleReceipt() {
+  try {
+    const res = await fetch('images/demo-receipt.png');
+    if (!res.ok) throw new Error(`Sample receipt: ${res.status}`);
+    await readReceiptFiles([await res.blob()]);
+  } catch (err) {
+    console.error(err);
+    toast('Could not open the sample receipt', 'danger');
+  }
+}
+
 async function handleReceiptFiles(e) {
   const files = [...e.target.files];
   e.target.value = '';
-  if (!files.length) return;
+  if (files.length) await readReceiptFiles(files);
+}
 
+async function readReceiptFiles(files) {
   const run = ++_receiptRun;
   const modal = document.getElementById('receiptModal');
   const stale = () => run !== _receiptRun || !modal.classList.contains('open');
