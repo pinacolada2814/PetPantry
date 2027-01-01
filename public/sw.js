@@ -39,6 +39,7 @@ const SHELL = [
   'styles.css',
   'app.js',
   'petage.js',
+  'receipt.js',
   'config.js',
   'pwa.js',
   'manifest.json',
