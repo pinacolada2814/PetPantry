@@ -344,9 +344,10 @@ function expLabel(dateStr) {
 }
 
 // Rolls a food item's inventory rows up into the one status the card shows.
-// `tracked` is false when the food is in log-only mode (every row has a null
-// quantity)- those foods get no stock badge at all, since "0 units" would
-// be a lie about a food the user deliberately chose not to count.
+// A food with no rows at all is out of stock: nothing says there is any.
+// `tracked` is false when what's on hand isn't counted (a row with a null
+// quantity, and no counted units beside it)- those foods get no stock badge,
+// since "0 units" would be a lie about a food the user chose not to count.
 function foodStock(food, invRows) {
   const rows = invRows.filter(i => i.foodItemId === food.id);
   const counted = rows.filter(i => i.inventoryNumber !== null && i.inventoryNumber !== '');
@@ -354,9 +355,10 @@ function foodStock(food, invRows) {
     ? Number(food.lowStockThreshold)
     : DEFAULT_LOW_STOCK;
 
-  if (!counted.length) return { tracked: false, total: 0, threshold, level: 'untracked' };
-
   const total = counted.reduce((sum, i) => sum + (Number(i.inventoryNumber) || 0), 0);
+  // Covers a restock saved without a quantity, next to the old used-up row.
+  if (total <= 0 && rows.length > counted.length) return { tracked: false, total: 0, threshold, level: 'untracked' };
+
   const level = total <= 0 ? 'out' : (total <= threshold ? 'low' : 'ok');
   return { tracked: true, total, threshold, level };
 }
@@ -393,9 +395,11 @@ function fmtQty(n)   { return String(Math.round(Number(n) * 100) / 100); }
 
 // The soonest-expiring state across a food's inventory rows: 'past' beats
 // 'soon' beats 'ok', so a card with one expired can reads as expired even if
-// the rest of the stack is fine.
+// the rest of the stack is fine. Used-up rows don't count: there is nothing
+// left in them to expire.
 function foodExpiry(food, invRows, windowDays = expiryWindowDays()) {
-  const rows = invRows.filter(i => i.foodItemId === food.id && i.expirationDate);
+  const usedUp = i => i.inventoryNumber !== null && i.inventoryNumber !== '' && Number(i.inventoryNumber) <= 0;
+  const rows = invRows.filter(i => i.foodItemId === food.id && i.expirationDate && !usedUp(i));
   let level = 'ok';
   for (const inv of rows) {
     const cls = expClass(inv.expirationDate, windowDays);
